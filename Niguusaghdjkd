@@ -45,7 +45,7 @@
       "2 x 6 bulgarian split cu 22 kg",
       "3 x 22 gambe pe scară cu 22kg",
       "2 x 1,30 minut monk hold cu 5 kg",
-      "2 x 1,30 min plank 5 kg in spate"
+      "2 x 1,35 min plank 5 kg in spate"
       "3 x max gambe 1 leg",
       "3 x 32 russian twist cu 10 kg",
       "3 x 3=20 sec up-down dragon flag",
@@ -109,6 +109,8 @@ exercises: [
     focus: "Legs+abs+spate",
     icon: "🧘",
     exercises: [
+      "2 x 1,35 min plank 5 kg in spate"
+
       "4 x 10 sec human flag",
       "2 x 5 pull ups cu 26 kg",
       "3 x 10  drag curls gantere 8 kg",
