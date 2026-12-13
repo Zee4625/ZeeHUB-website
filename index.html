@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ro"><head><meta charset="utf-8">
+<html lang="ro"><head><meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta name="app-version" content="v3-normal-pieces">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Șah</title>
 <style>
@@ -35,7 +35,7 @@ h3{margin:0 0 10px;font-size:1.1rem}h4{margin:12px 0 6px;font-size:.9rem;color:v
 .co{position:absolute;font-size:.6rem;font-weight:700;opacity:.65;z-index:2;pointer-events:none;color:#222}.co.r{top:2px;left:3px}.co.f{bottom:1px;right:3px}
 .wrap{width:var(--b);margin:0 auto}
 .bar{display:flex;justify-content:space-between;align-items:center;margin:8px 0;min-height:34px}
-#st,#pmsg{font-weight:700;margin:10px 0;min-height:1.4em}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#st.turn{color:var(--ac)}#st,#pmsg{font-weight:700;margin:10px 0;min-height:1.4em}.ok{color:var(--ok)}.bad{color:var(--bad)}
 #moves{max-height:70px;overflow:auto;font-size:.85rem;color:var(--mu)}
 #chatLog{max-height:110px;overflow:auto;font-size:.9rem;margin:8px 0}
 .plist{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.plist button{min-width:44px}
@@ -104,7 +104,8 @@ h3{margin:0 0 10px;font-size:1.1rem}h4{margin:12px 0 6px;font-size:.9rem;color:v
  <h4 data-i="board"></h4><div class="chips" id="cTh"></div>
  <div style="margin-top:12px"><label class="chk"><input type="checkbox" data-o="sound"><span data-i="sound"></span></label>
  <label class="chk"><input type="checkbox" data-o="coords"><span data-i="coords"></span></label>
- <label class="chk"><input type="checkbox" data-o="hints"><span data-i="hints"></span></label></div>
+ <label class="chk"><input type="checkbox" data-o="hints"><span data-i="hints"></span></label>
+ <label class="chk"><input type="checkbox" data-o="notify"><span data-i="notify"></span></label></div>
 </div></div>
 <div id="toast"></div>
 <div hidden><div id="board"></div></div>
@@ -139,11 +140,12 @@ en:{play:'Play',puzzles:'Puzzles',newgame:'New game',color:'Your color',white:'�
  pzintro:'Find the move that gives checkmate in one. Play whichever side is to move.',pzfind:'Find the mate in one.',pzok:'Correct! Checkmate! ✓',pzbad:'Not mate. Try again…',
  hint:'Hint',retry:'Retry',next:'Next',pzof:'puzzle',libs:'Chess library failed to load (network/adblock).',loading:'Loading…',
  th_wood:'Wood',th_green:'Green',th_blue:'Blue',th_ice:'Ice',th_violet:'Violet',th_night:'Night',set_fantasy:'Fantasy',set_text:'Simple'}};
-Object.assign(L.ro,{watch:'Privește',spec:'Spectator',viewers:'Spectatori',wn:'Albele',bn:'Negrele',ww:'Albele au câștigat',bw:'Negrele au câștigat',turnw:'Mută albele',turnb:'Mută negrele',hostleft:'⚠ Gazda a plecat',specwait:'Se așteaptă începerea jocului…',watchlink:'Link pentru spectatori:'});
-Object.assign(L.en,{watch:'Watch',spec:'Spectator',viewers:'Spectators',wn:'White',bn:'Black',ww:'White won',bw:'Black won',turnw:'White to move',turnb:'Black to move',hostleft:'⚠ Host left',specwait:'Waiting for the game to start…',watchlink:'Link for spectators:'});
-let cfg={size:640,board:'wood',sound:true,coords:true,hints:true,lang:(navigator.language||'').startsWith('en')?'en':'ro',solved:[]};
-try{Object.assign(cfg,JSON.parse(localStorage.getItem('sah')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('sah',JSON.stringify(cfg))}catch(e){}};
+Object.assign(L.ro,{watch:'Privește',spec:'Spectator',viewers:'Spectatori',wn:'Albele',bn:'Negrele',ww:'Albele au câștigat',bw:'Negrele au câștigat',turnw:'Mută albele',turnb:'Mută negrele',hostleft:'⚠ Gazda a plecat',specwait:'Se așteaptă începerea jocului…',watchlink:'Link pentru spectatori:',notify:'Notificare când e rândul tău',myturn:'🔔 Rândul tău!'});
+Object.assign(L.en,{watch:'Watch',spec:'Spectator',viewers:'Spectators',wn:'White',bn:'Black',ww:'White won',bw:'Black won',turnw:'White to move',turnb:'Black to move',hostleft:'⚠ Host left',specwait:'Waiting for the game to start…',watchlink:'Link for spectators:',notify:'Notify me on my turn',myturn:'🔔 Your turn!'});
+let cfg={size:640,notify:true,board:'wood',sound:true,coords:true,hints:true,lang:(navigator.language||'').startsWith('en')?'en':'ro',solved:[]};
+try{['sah','chess_settings'].forEach(k=>localStorage.removeItem(k));Object.assign(cfg,JSON.parse(localStorage.getItem('sah3')||'{}'))}catch(e){}
+if(!TH[cfg.board])cfg.board='wood';if(!L[cfg.lang])cfg.lang='ro';if(!Array.isArray(cfg.solved))cfg.solved=[];if(!(cfg.size>=300))cfg.size=640;
+const save=()=>{try{localStorage.setItem('sah3',JSON.stringify(cfg))}catch(e){}};
 const t=k=>(L[cfg.lang]&&L[cfg.lang][k])||k;
 function toast(m){const d=document.createElement('div');d.className='tt';d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),4000)}
 let sound=null;
@@ -229,14 +231,22 @@ const send=m=>{if(conn&&conn.open)conn.send(m)};
 const libs=el=>{if(typeof Chess==='undefined'||typeof Peer==='undefined'){el.textContent=t('libs');return false}return true};
 let hstate='';
 function hostMsg(k){hstate=k;$('hstat').textContent=k?t(k):''}
-function createGame(){
+function askNotif(){try{if(cfg.notify&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+function notifyTurn(){
+ if(!G||G.spec||G.over||!cfg.notify)return;
+ beep(660,.12,'sine');setTimeout(()=>beep(880,.18,'sine'),130);
+ try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
+ if(document.hidden){document.title=t('myturn');
+  try{if('Notification' in window&&Notification.permission==='granted')new Notification(t('myturn'),{body:t('opp')+' ♞',tag:'sah-turn'})}catch(e){}}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.title='Șah'});
+function createGame(){askNotif();
  $('host').hidden=false;if(!libs($('hstat')))return;clean();G=null;specs=[];specCount();
  const code=rcode();$('code').textContent='…';$('link').textContent='';hostMsg('creating');$('bCreate').disabled=true;
  peer=new Peer(PREFIX+code);
  peer.on('open',()=>{$('code').textContent=code;const base=location.href.split('#')[0].split('?')[0];$('link').textContent=base+'?room='+code;$('link2').textContent=base+'?room='+code+'&watch=1';hostMsg('waiting');$('bCreate').disabled=false;$('bCreate').textContent=t('recreate')});
  peer.on('connection',c=>{if(c.metadata&&c.metadata.spec){addSpec(c);return}if(conn&&conn.open){c.close();return}setup(c,true)});
  peer.on('error',e=>{if(e.type==='unavailable-id')return createGame();$('hstat').textContent=t('err')+e.type;$('bCreate').disabled=false})}
-function joinGame(code,spec){
+function joinGame(code,spec){if(!spec)askNotif();
  code=(code||'').trim().toUpperCase();if(!libs($('jstat')))return;
  if(code.length!==5){$('jstat').textContent=t('code5');return}
  clean();G=null;$('jstat').textContent=t('connecting');
@@ -249,7 +259,7 @@ function setup(c,host,spec){conn=c;
  c.on('close',()=>{if(G&&!G.over){G.gone=true;gRender()}})}
 function begin(color,host){
  G={color,host,chess:new Chess(),over:null,drawIn:false,drawOut:false,rmM:false,rmT:false,gone:false,rs:false};
- $('chatLog').innerHTML='';setView('game');toast(`${color==='w'?t('youw'):t('youb')} ♞`);if(host)toSpecs(syncMsg())}
+ $('chatLog').innerHTML='';setView('game');toast(`${color==='w'?t('youw'):t('youb')} ♞`);if(host)toSpecs(syncMsg());if(color==='w')notifyTurn()}
 function onData(m,host){if(!m||typeof m!=='object')return;
  if(m.t==='init'&&!host&&!G)return begin(m.guest==='b'?'b':'w',false);
  if(!G)return;
@@ -265,14 +275,14 @@ function after(r){ST.last={from:r.from,to:r.to};ST.sel=null;ST.legal=[];G.drawIn
  const g=G.chess;if(g.in_check())beep(780,.13,'sawtooth');else if(r.captured)beep(300,.1,'square');else beep(520);
  if(g.in_checkmate())fin(g.turn()==='w'?'b':'w','mate');else if(g.in_stalemate())fin(null,'stalemate');else if(g.insufficient_material())fin(null,'insufficient');
  else if(g.in_threefold_repetition())fin(null,'repetition');else if(g.in_draw())fin(null,'fifty');
- render();gRender()}
+ render();gRender();if(!G.over&&r.color!==G.color)notifyTurn()}
 function fin(w,why){if(!G||G.over)return;G.over={w,why};if(G.host)toSpecs({t:'end',w,why});beep(440,.2);setTimeout(()=>beep(330,.3),180);render();gRender()}
 function rematchCheck(){if(G&&G.rmM&&G.rmT){const c=G.color==='w'?'b':'w',h=G.host;begin(c,h)}}
 function gRender(){if(!G)return;const g=G.chess,me=G.color,sp=!!G.spec;
  $('meN').textContent=sp?t('wn'):t('you');$('meC').textContent=sp?'':(me==='w'?t('youw'):t('youb'));$('oppN').textContent=sp?t('bn'):t('opp');$('oppC').textContent=sp?'':(me==='w'?t('youb'):t('youw'));
  let s;if(G.over)s=(G.over.w===null?t('drew'):sp?t(G.over.w==='w'?'ww':'bw'):G.over.w===me?t('won'):t('lost'))+' – '+t(G.over.why);
  else{s=sp?t(g.turn()==='w'?'turnw':'turnb'):(g.turn()===me?t('yourturn'):t('oppturn'));if(g.in_check())s+=t('chk');if(G.gone)s=t(sp?'hostleft':'gone')}
- $('st').textContent=s;const o=!!G.over;
+ $('st').textContent=s;$('st').classList.toggle('turn',!sp&&!G.over&&g.turn()===me);const o=!!G.over;
  $('bDraw').hidden=o||sp;$('bRes').hidden=o||sp;$('bRem').hidden=!o||sp;$('bMenu').hidden=!(o||sp);
  $('bDraw').disabled=G.drawOut||g.history().length<2;$('bDraw').textContent=t(G.drawOut?'drawsent':'offerdraw');
  $('bRem').textContent=t(G.rmM?'waitrm':G.rmT?'acceptrm':'rematch');
