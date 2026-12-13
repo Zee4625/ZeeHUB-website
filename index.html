@@ -1,1 +1,385 @@
-sugi pula la un iepure
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Șah Online</title>
+<style>
+  :root{
+    --bg:#f4efe6; --fg:#1c1a17; --card:#fffaf0; --line:#1c1a17;
+    --light:#f0d9b5; --dark:#b58863; --sel:#f6e05e; --move:rgba(20,120,60,.45);
+    --last:rgba(255,220,0,.4); --check:rgba(220,38,38,.65); --accent:#1c1a17;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1b1916; --fg:#f4efe6; --card:#26231f; --line:#f4efe6; --accent:#f4efe6; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Roboto,sans-serif;
+    display:flex;flex-direction:column;align-items:center;padding:16px;min-height:100vh}
+  h1{margin:8px 0 16px;font-size:1.6rem}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:18px;
+    width:min(92vw,560px)}
+  button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);color:var(--fg);
+    border-radius:10px;padding:10px 16px;font-weight:600}
+  button.primary{background:var(--accent);color:var(--bg)}
+  button:hover{opacity:.85}
+  input{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;
+    background:var(--bg);color:var(--fg);text-transform:uppercase;width:140px;letter-spacing:2px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .muted{opacity:.7;font-size:.9rem}
+  .hidden{display:none!important}
+  #code{font-size:2rem;letter-spacing:6px;font-weight:800;margin:6px 0}
+
+  #game{width:min(92vw,560px)}
+  #board{--b:min(92vw,560px);width:var(--b);height:var(--b);display:grid;
+    grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+    border:3px solid var(--line);border-radius:6px;overflow:hidden;user-select:none;touch-action:manipulation}
+  .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .sq.l{background:var(--light)} .sq.d{background:var(--dark)}
+  .sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+  .sq.sel{box-shadow:inset 0 0 0 4px var(--sel)}
+  .sq.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,var(--check),transparent 75%)}
+  .sq.mv::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:var(--move)}
+  .sq.mv.cap::after{width:92%;height:92%;background:none;border:5px solid var(--move)}
+  .p{position:relative;z-index:1;font-size:calc(var(--b)/8*.82);line-height:1;
+    font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif}
+  .p.w{color:#fbf5e4;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+  .p.b{color:#000;-webkit-text-stroke:1px #000}
+  .coord{position:absolute;font-size:.62rem;font-weight:700;opacity:.65;z-index:2;pointer-events:none}
+  .coord.r{top:2px;left:3px} .coord.f{bottom:1px;right:3px}
+  .sq.l .coord{color:#8a6a45} .sq.d .coord{color:#f0d9b5}
+
+  .bar{display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-weight:700;gap:8px}
+  #status{font-size:1.05rem;min-height:1.5em}
+  #moves{max-height:90px;overflow:auto;font-size:.9rem;opacity:.85;margin-top:8px}
+  #promo{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+  #promo .box{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;gap:10px}
+  #promo button{font-size:2.4rem;padding:6px 14px;line-height:1.1}
+</style>
+</head>
+<body>
+<h1>♞ Șah Online</h1>
+
+<div id="lobby" class="card">
+  <h3 style="margin-top:0">Creează un joc</h3>
+  <button class="primary" id="btnCreate">Creează joc nou</button>
+  <div id="hostInfo" class="hidden">
+    <p class="muted">Trimite codul sau linkul prietenului tău și așteaptă să intre:</p>
+    <div id="code"></div>
+    <div id="linkText" class="muted" style="word-break:break-all;user-select:all"></div>
+    <div class="row">
+      <button id="btnCopy">Copiază linkul</button>
+    </div>
+    <div class="muted" id="hostStatus">Se așteaptă adversarul…</div>
+  </div>
+  <hr style="margin:20px 0;border:0;border-top:2px solid var(--line);opacity:.2">
+  <h3>Intră într-un joc</h3>
+  <div class="row">
+    <input id="joinCode" maxlength="5" placeholder="COD">
+    <button id="btnJoin">Intră</button>
+  </div>
+  <div class="muted" id="joinStatus"></div>
+</div>
+
+<div id="game" class="hidden">
+  <div class="bar"><span id="oppLabel"></span><span id="conn" class="muted"></span></div>
+  <div id="board"></div>
+  <div class="bar"><span id="meLabel"></span><span id="status"></span></div>
+  <div class="row">
+    <button id="btnResign">Abandonează</button>
+    <button id="btnRematch" class="hidden primary">Revanșă</button>
+  </div>
+  <div id="moves"></div>
+</div>
+
+<div id="promo" class="hidden"><div class="box" id="promoBox"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = 'rochess-';
+const GLYPH = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const VS = '\uFE0E'; // forțează afișarea ca text, nu emoji
+
+let game = new Chess();
+let peer = null, conn = null;
+let myColor = 'w', isHost = false;
+let selected = null, legal = [], lastMove = null;
+let resigned = null;           // 'w' | 'b' dacă cineva a abandonat
+let rematchMine = false, rematchTheirs = false;
+
+/* ---------- Conexiune ---------- */
+function genCode(){
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s=''; for(let i=0;i<5;i++) s += a[Math.floor(Math.random()*a.length)];
+  return s;
+}
+
+function libsOk(el){
+  if (typeof Chess === 'undefined' || typeof Peer === 'undefined'){
+    el.textContent = 'Nu s-au putut încărca bibliotecile (verifică internetul sau adblock-ul) și reîncarcă pagina.';
+    return false;
+  }
+  return true;
+}
+
+function cleanupPeer(){
+  try{ if (conn) conn.close(); }catch(e){}
+  try{ if (peer) peer.destroy(); }catch(e){}
+  conn = null; peer = null;
+}
+
+function pageUrl(){ return location.href.split('#')[0].split('?')[0]; }
+
+function createGame(){
+  $('hostInfo').classList.remove('hidden');
+  if (!libsOk($('hostStatus'))) return;
+  cleanupPeer();
+  isHost = true; myColor = 'w';
+  const code = genCode();
+  $('btnCreate').disabled = true;
+  $('code').textContent = '…';
+  $('linkText').textContent = '';
+  $('hostStatus').textContent = 'Se creează jocul…';
+  let opened = false;
+  const t = setTimeout(() => {
+    if (!opened){
+      $('hostStatus').textContent = 'Nu mă pot conecta la serverul de conectare. Încearcă din nou.';
+      $('btnCreate').disabled = false; $('btnCreate').textContent = 'Încearcă din nou';
+    }
+  }, 12000);
+  peer = new Peer(PREFIX + code);
+  peer.on('open', () => {
+    opened = true; clearTimeout(t);
+    $('code').textContent = code;
+    $('linkText').textContent = pageUrl() + '?room=' + code;
+    $('hostStatus').textContent = 'Se așteaptă adversarul…';
+    $('btnCreate').textContent = 'Joc nou (alt cod)';
+    $('btnCreate').disabled = false;
+  });
+  peer.on('connection', c => {
+    if (conn && conn.open){ c.close(); return; }
+    setupConn(c);
+  });
+  peer.on('error', e => {
+    clearTimeout(t);
+    if (e.type === 'unavailable-id'){ createGame(); return; }
+    $('hostStatus').textContent = 'Eroare: ' + e.type + '. Încearcă din nou.';
+    $('btnCreate').disabled = false; $('btnCreate').textContent = 'Încearcă din nou';
+  });
+}
+
+function joinGame(code){
+  code = (code||'').trim().toUpperCase();
+  if (!libsOk($('joinStatus'))) return;
+  if (code.length !== 5){ $('joinStatus').textContent = 'Codul are 5 caractere.'; return; }
+  cleanupPeer();
+  isHost = false; myColor = 'b';
+  $('btnJoin').disabled = true;
+  $('joinStatus').textContent = 'Se conectează…';
+  let done = false;
+  const fail = msg => { if (done) return; $('joinStatus').textContent = msg; $('btnJoin').disabled = false; };
+  peer = new Peer();
+  peer.on('open', () => {
+    const c = peer.connect(PREFIX + code, {reliable:true});
+    setupConn(c);
+    c.on('open', () => { done = true; });
+    setTimeout(() => fail('Nu s-a putut conecta. Verifică codul sau cere un joc nou.'), 12000);
+  });
+  peer.on('error', e => {
+    fail(e.type === 'peer-unavailable' ? 'Joc negăsit. Verifică codul.' : 'Eroare: ' + e.type);
+  });
+}
+
+function setupConn(c){
+  conn = c;
+  let started = false;
+  const go = () => { if (!started){ started = true; startGame(); } };
+  c.on('open', go);
+  if (c.open) go();
+  c.on('data', onData);
+  c.on('close', () => { $('conn').textContent = '⚠ Adversarul s-a deconectat'; });
+  c.on('error', () => { $('conn').textContent = '⚠ Eroare de conexiune'; });
+}
+
+function send(msg){ if (conn && conn.open) conn.send(msg); }
+
+function onData(m){
+  if (m.t === 'move'){
+    const r = game.move({from:m.from,to:m.to,promotion:m.promotion});
+    if (r){ lastMove = {from:r.from,to:r.to}; clearSel(); render(); }
+  } else if (m.t === 'resign'){
+    resigned = myColor === 'w' ? 'b' : 'w'; render();
+  } else if (m.t === 'rematch'){
+    rematchTheirs = true; checkRematch(); render();
+  }
+}
+
+/* ---------- Joc ---------- */
+function startGame(){
+  $('btnJoin').disabled = false;
+  $('lobby').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('conn').textContent = '● conectat';
+  resetBoard();
+}
+
+function resetBoard(){
+  game = new Chess(); lastMove = null; resigned = null;
+  rematchMine = rematchTheirs = false; clearSel();
+  $('meLabel').textContent = 'Tu: ' + (myColor==='w' ? 'albe ♔' : 'negre ♚');
+  $('oppLabel').textContent = 'Adversar: ' + (myColor==='w' ? 'negre' : 'albe');
+  render();
+}
+
+function checkRematch(){
+  if (rematchMine && rematchTheirs){
+    myColor = myColor === 'w' ? 'b' : 'w';
+    resetBoard();
+  }
+}
+
+function clearSel(){ selected = null; legal = []; }
+function gameOver(){ return resigned || game.game_over(); }
+
+function onSquare(sq){
+  if (gameOver() || game.turn() !== myColor) return;
+  const target = legal.filter(m => m.to === sq);
+  if (selected && target.length){
+    if (target.some(m => m.promotion)) askPromotion(selected, sq);
+    else doMove(selected, sq);
+    return;
+  }
+  const p = game.get(sq);
+  if (selected === sq){ clearSel(); render(); return; }
+  if (p && p.color === myColor){
+    selected = sq;
+    legal = game.moves({square:sq, verbose:true});
+  } else clearSel();
+  render();
+}
+
+function doMove(from, to, promotion){
+  const r = game.move({from, to, promotion});
+  if (!r) return;
+  lastMove = {from, to};
+  send({t:'move', from, to, promotion});
+  clearSel(); render();
+}
+
+function askPromotion(from, to){
+  const box = $('promoBox'); box.innerHTML = '';
+  ['q','r','b','n'].forEach(t => {
+    const b = document.createElement('button');
+    b.textContent = GLYPH[t] + VS;
+    b.onclick = () => { $('promo').classList.add('hidden'); doMove(from, to, t); };
+    box.appendChild(b);
+  });
+  $('promo').classList.remove('hidden');
+}
+
+/* ---------- Randare ---------- */
+function render(){
+  const boardEl = $('board'); boardEl.innerHTML = '';
+  const b = game.board();
+  const flip = myColor === 'b';
+  let checkSq = null;
+  if (game.in_check()){
+    for (let r=0;r<8;r++) for (let f=0;f<8;f++){
+      const p = b[r][f];
+      if (p && p.type==='k' && p.color===game.turn()) checkSq = 'abcdefgh'[f]+(8-r);
+    }
+  }
+  for (let r=0;r<8;r++) for (let f=0;f<8;f++){
+    const rr = flip ? 7-r : r, ff = flip ? 7-f : f;
+    const sq = 'abcdefgh'[ff] + (8-rr);
+    const d = document.createElement('div');
+    d.className = 'sq ' + ((rr+ff)%2===0 ? 'l' : 'd');
+    if (lastMove && (lastMove.from===sq || lastMove.to===sq)) d.classList.add('last');
+    if (selected === sq) d.classList.add('sel');
+    if (checkSq === sq) d.classList.add('chk');
+    const mv = legal.find(m => m.to === sq);
+    if (mv){ d.classList.add('mv'); if (mv.captured || mv.flags.includes('e')) d.classList.add('cap'); }
+    if (r === 7){ const c = document.createElement('span'); c.className='coord f'; c.textContent='abcdefgh'[ff]; d.appendChild(c); }
+    if (f === 0){ const c = document.createElement('span'); c.className='coord r'; c.textContent=8-rr; d.appendChild(c); }
+    const p = b[rr][ff];
+    if (p){
+      const s = document.createElement('span');
+      s.className = 'p ' + p.color;
+      s.textContent = GLYPH[p.type] + VS;
+      d.appendChild(s);
+    }
+    d.onclick = () => onSquare(sq);
+    boardEl.appendChild(d);
+  }
+
+  // status
+  let st = '';
+  if (resigned){
+    st = resigned === myColor ? 'Ai abandonat.' : 'Adversarul a abandonat. Ai câștigat! 🎉';
+  } else if (game.in_checkmate()){
+    st = game.turn() === myColor ? 'Șah mat. Ai pierdut.' : 'Șah mat! Ai câștigat! 🎉';
+  } else if (game.in_stalemate()) st = 'Pat – remiză.';
+  else if (game.insufficient_material()) st = 'Material insuficient – remiză.';
+  else if (game.in_threefold_repetition()) st = 'Repetiție – remiză.';
+  else if (game.in_draw()) st = 'Remiză.';
+  else {
+    st = game.turn() === myColor ? 'Este rândul tău' : 'Rândul adversarului…';
+    if (game.in_check()) st += ' (șah!)';
+  }
+  $('status').textContent = st;
+
+  const over = gameOver();
+  $('btnResign').classList.toggle('hidden', !!over);
+  $('btnRematch').classList.toggle('hidden', !over);
+  $('btnRematch').textContent = rematchMine ? 'Se așteaptă adversarul…' : (rematchTheirs ? 'Acceptă revanșa' : 'Revanșă');
+
+  // lista mutări
+  const h = game.history();
+  let out = '';
+  for (let i=0;i<h.length;i+=2) out += (i/2+1) + '. ' + h[i] + ' ' + (h[i+1]||'') + '   ';
+  $('moves').textContent = out;
+  $('moves').scrollTop = $('moves').scrollHeight;
+}
+
+/* ---------- Butoane ---------- */
+$('btnCreate').onclick = createGame;
+$('btnJoin').onclick = () => joinGame($('joinCode').value);
+$('joinCode').addEventListener('keydown', e => { if (e.key==='Enter') joinGame($('joinCode').value); });
+$('btnCopy').onclick = async () => {
+  const url = $('linkText').textContent;
+  if (!url) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch(e){}
+  if (!ok){
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url; document.body.appendChild(ta); ta.select();
+      ok = document.execCommand('copy'); ta.remove();
+    } catch(e){}
+  }
+  $('btnCopy').textContent = ok ? 'Copiat ✓' : 'Selectează linkul de mai sus';
+  setTimeout(() => $('btnCopy').textContent = 'Copiază linkul', 2000);
+};
+let resignArmed = false, resignTimer = null;
+$('btnResign').onclick = () => {
+  if (!resignArmed){
+    resignArmed = true;
+    $('btnResign').textContent = 'Sigur? Apasă din nou';
+    resignTimer = setTimeout(() => { resignArmed = false; $('btnResign').textContent = 'Abandonează'; }, 3000);
+    return;
+  }
+  clearTimeout(resignTimer); resignArmed = false; $('btnResign').textContent = 'Abandonează';
+  resigned = myColor; send({t:'resign'}); render();
+};
+$('btnRematch').onclick = () => {
+  rematchMine = true; send({t:'rematch'}); checkRematch(); render();
+};
+
+// intrare automată din link ?room=COD
+const room = new URLSearchParams(location.search).get('room');
+if (room){ $('joinCode').value = room.toUpperCase(); joinGame(room); }
+</script>
+</body>
+</html>
