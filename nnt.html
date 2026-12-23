@@ -101,7 +101,7 @@ function Library:CreateWindow(cfg)
 	box("Frame", main, "line", {Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 1)})
 	local side = box("ScrollingFrame", main, "side", {Position = UDim2.fromOffset(0, 41), Size = UDim2.new(0, 140, 1, -41),
 		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 0})
-	new("UIListLayout", {Padding = UDim.new(0, 2)}, side)
+	new("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, side)
 	new("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, side)
 
 	local start, origin
@@ -132,10 +132,14 @@ function Library:CreateWindow(cfg)
 	local toasts = box("Frame", gui, nil, {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12),
 		Size = UDim2.new(0, 250, 1, -90)})
 	new("UIListLayout", {Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom}, toasts)
-	function Window:Notify(title, message, duration)
+	function Window:Notify(title, message, duration, icon)
 		local n = stroke(box("Frame", toasts, "card", {Size = UDim2.new(1, 0, 0, 56)}, 8))
 		text(n, title, {Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -20, 0, 18)}, "text", true)
 		text(n, message or "", {Position = UDim2.fromOffset(12, 29), Size = UDim2.new(1, -20, 0, 18), TextSize = 12}, "dim")
+		if icon then
+			new("ImageLabel", {Image = icon, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(30, 30)}, n)
+		end
 		task.delay(duration or 3, function() n:Destroy() end)
 	end
 
@@ -173,6 +177,7 @@ function Library:CreateWindow(cfg)
 		if #pages == 1 then select() end
 
 		local Tab, order = {}, 0
+		Tab.Select = select
 		local function row(label, height)
 			order += 1
 			local f = stroke(box("Frame", page, "card", {Size = UDim2.new(1, 0, 0, height or 40),
@@ -322,7 +327,62 @@ function Library:CreateWindow(cfg)
 		return s
 	end
 
+	function Window:SidebarDivider(str)
+		text(side, string.upper(str), {Size = UDim2.new(1, 0, 0, 24), TextSize = 10}, "dim", true)
+	end
+	function Window:GreenButton(callback)
+		local dot = box("TextButton", top, nil, {Text = "", AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -48, 0.5, 0), Size = UDim2.fromOffset(14, 14)}, 7)
+		dot.BackgroundTransparency, dot.BackgroundColor3 = 0, rgb(52, 199, 89)
+		dot.Activated:Connect(callback)
+	end
+	function Window:Dialog(title, message, icon, choices)
+		local shade = new("TextButton", {Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(),
+			BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), ZIndex = 10}, main)
+		local d = stroke(box("Frame", shade, "card", {AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 170)}, 12))
+		if icon then
+			new("ImageLabel", {Image = icon, BackgroundTransparency = 1, Position = UDim2.new(0.5, -20, 0, 14),
+				Size = UDim2.fromOffset(40, 40)}, d)
+		end
+		local center = {TextXAlignment = Enum.TextXAlignment.Center}
+		text(d, title, {Position = UDim2.fromOffset(10, 62), Size = UDim2.new(1, -20, 0, 20),
+			TextXAlignment = center.TextXAlignment}, "text", true)
+		text(d, message, {Position = UDim2.fromOffset(10, 86), Size = UDim2.new(1, -20, 0, 32),
+			TextXAlignment = center.TextXAlignment, TextWrapped = true, TextSize = 12}, "dim")
+		for i, c in ipairs(choices) do
+			button(d, "hover", {Text = c[1], Position = UDim2.new((i - 1) / #choices, 10, 1, -42),
+				Size = UDim2.new(1 / #choices, -20, 0, 30)}).Activated:Connect(function()
+				shade:Destroy()
+				if c[2] then task.spawn(c[2]) end
+			end)
+		end
+	end
+
 	return Window
+end
+
+-- stil "library:init(...)"
+function Library:init(title, _, key)
+	local base = self:CreateWindow({Title = title, ToggleKey = key})
+	local window = {}
+	function window:Divider(str) base:SidebarDivider(str) end
+	function window:GreenButton(fn) base:GreenButton(fn) end
+	function window:TempNotify(t, m, icon) base:Notify(t, m, 3, icon) end
+	function window:Notify(t, m, b1, icon, f1)
+		base:Dialog(t, m, icon, {{b1, f1}})
+	end
+	function window:Notify2(t, m, b1, b2, icon, f1, f2)
+		base:Dialog(t, m, icon, {{b1, f1}, {b2, f2}})
+	end
+	function window:Section(name)
+		local section = base:Tab(name)
+		section.Divider = section.Section
+		section.Switch = section.Toggle
+		section.TextField = section.Textbox
+		return section
+	end
+	return window
 end
 
 return Library
